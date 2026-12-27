@@ -17,6 +17,15 @@ interface AuthContextValue {
     password: string,
     fullName: string
   ) => Promise<{ error: string | null; needsConfirmation?: boolean }>;
+  sendPhoneOtp: (
+    phone: string,
+    fullName?: string
+  ) => Promise<{ error: string | null }>;
+  verifyPhoneOtp: (
+    phone: string,
+    token: string,
+    fullName?: string
+  ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   updateProfile: (updates: {
     full_name?: string;
@@ -156,6 +165,55 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null, needsConfirmation: !data.session };
   }, []);
 
+  const sendPhoneOtp = useCallback(async (phone: string, fullName?: string) => {
+    if (!supabase) {
+      return {
+        error: 'Supabase is not configured yet. Add your environment variables to enable mobile OTP.',
+      };
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      phone,
+      options: {
+        shouldCreateUser: true,
+        data: fullName?.trim() ? { full_name: fullName.trim() } : undefined,
+      },
+    });
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes('provider') || msg.includes('phone') && msg.includes('disabled')) {
+        return {
+          error:
+            'Mobile OTP is not enabled yet in Supabase. Go to Supabase Dashboard → Authentication → Providers → Phone, enable it, and configure an SMS provider (or test phone numbers).',
+        };
+      }
+      return { error: error.message };
+    }
+    return { error: null };
+  }, []);
+
+  const verifyPhoneOtp = useCallback(
+    async (phone: string, token: string, fullName?: string) => {
+      if (!supabase) {
+        return { error: 'Supabase is not configured yet.' };
+      }
+      const { data, error } = await supabase.auth.verifyOtp({
+        phone,
+        token: token.trim(),
+        type: 'sms',
+      });
+      if (error) return { error: error.message };
+
+      if (data.user) {
+        const profilePatch: Record<string, string> = { phone };
+        if (fullName?.trim()) profilePatch.full_name = fullName.trim();
+        await supabase.from('profiles').update(profilePatch).eq('id', data.user.id);
+        await loadProfile(data.user.id);
+      }
+      return { error: null };
+    },
+    [loadProfile]
+  );
+
   const signOut = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
       localStorage.removeItem(DEMO_STORAGE_KEY);
@@ -205,6 +263,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isDemoAuth,
         signIn,
         signUp,
+        sendPhoneOtp,
+        verifyPhoneOtp,
         signOut,
         updateProfile,
         refreshProfile,

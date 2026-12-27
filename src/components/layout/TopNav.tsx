@@ -46,7 +46,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isActive = (path: string) =>
     path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
 
-  const initials = (profile?.full_name || user?.email || 'U')
+  const initials = (profile?.full_name || user?.email || user?.phone || 'U')
     .split(/\s+/)
     .map((p) => p[0])
     .join('')
@@ -163,7 +163,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 {initials}
               </span>
               <span className="hidden max-w-[120px] truncate text-xs font-medium text-[#171717] sm:inline">
-                {profile?.full_name || user.email}
+                {profile?.full_name || user.email || user.phone}
               </span>
               <ChevronDown className="h-3.5 w-3.5 text-[#737373]" />
             </button>
@@ -174,7 +174,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   <p className="truncate text-sm font-semibold text-[#171717]">
                     {profile?.full_name || 'ParkSmart Driver'}
                   </p>
-                  <p className="truncate text-xs text-[#737373]">{user.email}</p>
+                  <p className="truncate text-xs text-[#737373]">{user.email || user.phone}</p>
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-700">
                       <Shield className="h-2.5 w-2.5" />

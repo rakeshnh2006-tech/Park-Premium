@@ -23,6 +23,7 @@ import {
 import type { ParkingLocationWithStats, VehicleType } from '../../types/parking';
 import { AvailabilityBadge } from '../ui/Badge';
 import { useToast } from '../ui/ToastProvider';
+import { DemoPaymentGateway, type DemoPaymentMethod } from './DemoPaymentGateway';
 
 interface BookingModalProps {
   location: ParkingLocationWithStats | null;
@@ -57,8 +58,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   );
   const [vehiclePlate, setVehiclePlate] = useState(profile?.default_vehicle_plate ?? '');
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState('simulated_upi');
-  const [submitting, setSubmitting] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<DemoPaymentMethod>('simulated_upi');
+  const [step, setStep] = useState<'details' | 'payment' | 'confirmed'>('details');
   const [error, setError] = useState<string | null>(null);
   const [confirmedRef, setConfirmedRef] = useState<string | null>(null);
 
@@ -66,6 +67,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (!location) return;
     setError(null);
     setConfirmedRef(null);
+    setStep('details');
     if (initialSlotId && location.slots.some((s) => s.id === initialSlotId)) {
       setSelectedSlotId(initialSlotId);
     } else {
@@ -82,10 +84,19 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     return Number.isNaN(d.getTime()) ? '' : d.toISOString();
   }, [date, entryTime]);
 
-  const endIso = useMemo(() => {
-    const d = new Date(`${date}T${exitTime}:00`);
-    return Number.isNaN(d.getTime()) ? '' : d.toISOString();
-  }, [date, exitTime]);
+  // Automatically treat exit <= entry as an overnight booking (+1 day)
+  const { endIso, isOvernight } = useMemo(() => {
+    const start = new Date(`${date}T${entryTime}:00`);
+    const end = new Date(`${date}T${exitTime}:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return { endIso: '', isOvernight: false };
+    }
+    if (end.getTime() <= start.getTime()) {
+      end.setDate(end.getDate() + 1);
+      return { endIso: end.toISOString(), isOvernight: true };
+    }
+    return { endIso: end.toISOString(), isOvernight: false };
+  }, [date, entryTime, exitTime]);
 
   const estimate = useMemo(
     () =>
@@ -108,7 +119,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const selectedSlot = location?.slots.find((s) => s.id === selectedSlotId) ?? null;
 
-  const handleConfirm = async (e: React.FormEvent) => {
+  const handleProceedToPayment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!location) return;
     if (!user) {
@@ -120,12 +131,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       return;
     }
     if (!estimate.valid) {
-      setError('Exit time must be after entry time.');
+      setError('Please select a valid entry and exit time.');
       return;
     }
-
     setError(null);
-    setSubmitting(true);
+    setStep('payment');
+  };
+
+  const handleApproveDemoPayment = async (
+    chosenMethod: DemoPaymentMethod
+  ): Promise<{ error: string | null }> => {
+    if (!location || !selectedSlotId) {
+      return { error: 'Missing location or parking bay selection.' };
+    }
+    setPaymentMethod(chosenMethod);
     const res = await createBooking({
       locationId: location.id,
       slotId: selectedSlotId,
@@ -133,20 +152,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       endTime: endIso,
       vehicleType,
       vehiclePlate: vehiclePlate.trim() || undefined,
-      paymentMethod,
+      paymentMethod: chosenMethod,
     });
-    setSubmitting(false);
 
     if (res.error) {
-      setError(res.error);
-      return;
+      return { error: res.error };
     }
 
     setConfirmedRef(res.data?.id ?? 'CONFIRMED');
-    toast('Parking bay reserved', {
+    setStep('confirmed');
+    toast('Payment succeeded & bay reserved (Demo)', {
       description: `${location.name} · Bay ${selectedSlot?.slot_number ?? ''}`,
       type: 'success',
     });
+    return { error: null };
   };
 
   return (
@@ -197,13 +216,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </button>
             </div>
 
-            {confirmedRef ? (
+            {step === 'confirmed' && confirmedRef ? (
               <div className="flex flex-col items-center px-6 py-10 text-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-[#16A34A]">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
                 <h3 className="mt-4 text-xl font-bold tracking-[-0.02em] text-[#171717]">
-                  Reservation confirmed
+                  Payment & reservation confirmed
                 </h3>
                 <p className="mt-1.5 max-w-sm text-sm text-[#737373]">
                   Bay <strong className="text-[#171717]">{selectedSlot?.slot_number}</strong> at{' '}
@@ -222,11 +241,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     <span className="text-[#737373]">Window</span>
                     <span className="font-medium text-[#171717]">
                       {date} · {entryTime}–{exitTime}
+                      {isOvernight ? ' (+1 day)' : ''}
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-[#737373]">Amount (simulated)</span>
-                    <span className="font-bold text-[#171717]">
+                    <span className="text-[#737373]">Method</span>
+                    <span className="font-medium capitalize text-[#171717]">
+                      {paymentMethod.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-[#737373]">Amount (demo paid)</span>
+                    <span className="font-bold text-[#16A34A]">
                       {formatCurrency(estimate.amount, true)}
                     </span>
                   </div>
@@ -242,8 +268,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   </button>
                 </div>
               </div>
+            ) : step === 'payment' ? (
+              <DemoPaymentGateway
+                locationName={location.name}
+                slotNumber={selectedSlot?.slot_number ?? '—'}
+                dateLabel={date}
+                windowLabel={`${entryTime} – ${exitTime}${isOvernight ? ' (+1 day)' : ''}`}
+                billableHours={estimate.billableHours}
+                amount={estimate.amount}
+                initialMethod={paymentMethod}
+                onBack={() => setStep('details')}
+                onApprovePayment={handleApproveDemoPayment}
+              />
             ) : (
-              <form onSubmit={handleConfirm} className="flex min-h-0 flex-1 flex-col">
+              <form onSubmit={handleProceedToPayment} className="flex min-h-0 flex-1 flex-col">
                 <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
                   {/* Date & Time */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -278,6 +316,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[#171717]">
                         <Clock className="h-3.5 w-3.5 text-[#737373]" />
                         Exit time
+                        {isOvernight && (
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            +1 day
+                          </span>
+                        )}
                       </label>
                       <input
                         type="time"
@@ -406,11 +449,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     </div>
                     <select
                       value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      onChange={(e) => setPaymentMethod(e.target.value as DemoPaymentMethod)}
                       className="h-8 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-[#171717]"
                     >
-                      <option value="simulated_upi">UPI (Simulated)</option>
-                      <option value="simulated_card">Card (Simulated)</option>
+                      <option value="simulated_upi">UPI (Demo)</option>
+                      <option value="simulated_card">Card (Demo)</option>
                       <option value="simulated_wallet">ParkSmart Wallet</option>
                     </select>
                   </div>
@@ -446,14 +489,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
                   <button
                     type="submit"
-                    disabled={submitting || !estimate.valid || !selectedSlotId}
-                    className="inline-flex h-11 items-center justify-center rounded-xl bg-[#FF7900] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#e56c00] disabled:cursor-not-allowed disabled:bg-neutral-300"
+                    disabled={!estimate.valid || !selectedSlotId}
+                    className="inline-flex h-11 items-center justify-center rounded-xl bg-[#FF7900] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#e56c00] disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500"
                   >
-                    {!user
-                      ? 'Sign in to book'
-                      : submitting
-                      ? 'Confirming...'
-                      : 'Confirm booking'}
+                    {!user ? 'Sign in to pay' : 'Proceed to Demo Pay'}
                   </button>
                 </div>
               </form>

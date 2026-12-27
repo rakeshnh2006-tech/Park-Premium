@@ -77,7 +77,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onOpenAuth }) => {
       >
         <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
           <div>
-            <p className="text-sm font-semibold text-[#171717]">{user.email}</p>
+            <p className="text-sm font-semibold text-[#171717]">{user.email || user.phone}</p>
             <p className="text-xs text-[#737373]">Authenticated account</p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium uppercase tracking-wide text-[#171717]">
