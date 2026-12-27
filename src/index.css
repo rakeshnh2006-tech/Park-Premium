@@ -1,0 +1,263 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-brand: #ff7900;
+  --color-brand-hover: #e56c00;
+  --color-ink: #171717;
+  --color-surface: #ffffff;
+  --color-canvas: #f7f7f8;
+  --color-muted: #737373;
+  --color-status-good: #16a34a;
+  --color-status-warn: #f59e0b;
+  --color-status-full: #dc2626;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: #f7f7f8;
+    color: #171717;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d4d4d8 transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: #d4d4d8;
+    border-radius: 9999px;
+  }
+}
+
+/* Custom ParkSmart Leaflet Marker & Control Polish */
+.parksmart-leaflet-map {
+  font-family: var(--font-sans);
+  background: #eff1f3;
+}
+
+/* Subtle desaturation for a cleaner, premium mobility-SaaS basemap */
+.parksmart-leaflet-map .leaflet-tile-pane {
+  filter: saturate(0.72) contrast(0.98) brightness(1.02);
+}
+
+.parksmart-marker-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+.parksmart-pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 7px;
+  background: #ffffff;
+  color: #171717;
+  border: 1.5px solid #e5e5e5;
+  border-radius: 9999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transform: translate(-50%, calc(-100% - 7px));
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.parksmart-marker-icon:hover {
+  z-index: 950 !important;
+}
+
+.parksmart-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  border-color: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-bottom-right-radius: 2px;
+}
+
+.parksmart-pin:hover {
+  transform: translate(-50%, calc(-100% - 10px)) scale(1.05);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.parksmart-pin.is-selected {
+  background: #171717;
+  color: #ffffff;
+  border-color: #171717;
+  transform: translate(-50%, calc(-100% - 11px)) scale(1.09);
+  box-shadow: 0 14px 28px rgba(23, 23, 23, 0.32), 0 0 0 3px rgba(255, 121, 0, 0.35);
+}
+
+.parksmart-pin.is-good {
+  border-color: rgba(22, 163, 74, 0.45);
+}
+.parksmart-pin.is-limited {
+  border-color: rgba(255, 121, 0, 0.55);
+}
+.parksmart-pin.is-full {
+  border-color: rgba(220, 38, 38, 0.48);
+}
+
+.parksmart-pin.is-selected.is-good,
+.parksmart-pin.is-selected.is-limited,
+.parksmart-pin.is-selected.is-full {
+  border-color: #171717;
+}
+
+.parksmart-pin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.parksmart-pin-dot.is-good {
+  background: #16a34a;
+}
+.parksmart-pin-dot.is-limited {
+  background: #ff7900;
+}
+.parksmart-pin-dot.is-full {
+  background: #dc2626;
+}
+
+.parksmart-pin-price {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.parksmart-pin-slots {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 9999px;
+  background: #f4f4f5;
+  color: #404040;
+}
+
+.parksmart-pin.is-selected .parksmart-pin-slots {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.parksmart-pin-name {
+  display: none;
+}
+
+.parksmart-pin:hover .parksmart-pin-name,
+.parksmart-pin.is-selected .parksmart-pin-name {
+  display: inline;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.parksmart-user-marker {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.2), 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* Custom Leaflet zoom control & attribution styling */
+.parksmart-leaflet-map .leaflet-control-zoom {
+  border: 1px solid #e5e5e5 !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+}
+
+.parksmart-leaflet-map .leaflet-control-zoom a {
+  width: 36px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  color: #171717 !important;
+  background: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 500 !important;
+  border-bottom-color: #efefef !important;
+}
+
+.parksmart-leaflet-map .leaflet-control-zoom a:hover {
+  background: #f7f7f8 !important;
+  color: #ff7900 !important;
+}
+
+.parksmart-leaflet-map .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(4px);
+  color: #737373 !important;
+  font-size: 10px !important;
+  padding: 2px 8px !important;
+  border-top-left-radius: 8px;
+}
+
+.parksmart-leaflet-map .leaflet-control-attribution a {
+  color: #525252 !important;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #f0f0f2 25%, #e6e6ea 50%, #f0f0f2 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* Ensure Leaflet popup never clips awkwardly when used */
+.parksmart-leaflet-map .leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  padding: 0;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.14);
+  border: 1px solid #e5e5e5;
+}
+.parksmart-leaflet-map .leaflet-popup-content {
+  margin: 0;
+  width: auto !important;
+}
+.parksmart-leaflet-map .leaflet-popup-close-button {
+  top: 10px !important;
+  right: 10px !important;
+  width: 24px !important;
+  height: 24px !important;
+  color: #737373 !important;
+  font-size: 18px !important;
+}
