@@ -26,6 +26,7 @@ interface AuthContextValue {
     token: string,
     fullName?: string
   ) => Promise<{ error: string | null }>;
+  signInWithGoogle: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   updateProfile: (updates: {
     full_name?: string;
@@ -214,6 +215,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [loadProfile]
   );
 
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabase) {
+      return {
+        error: 'Supabase is not configured yet. Add your environment variables to enable Google Sign-In.',
+      };
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/`,
+      },
+    });
+    if (error) {
+      return { error: error.message };
+    }
+    return { error: null };
+  }, []);
+
   const signOut = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
       localStorage.removeItem(DEMO_STORAGE_KEY);
@@ -265,6 +284,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUp,
         sendPhoneOtp,
         verifyPhoneOtp,
+        signInWithGoogle,
         signOut,
         updateProfile,
         refreshProfile,
